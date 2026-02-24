@@ -10,20 +10,23 @@ dotenv.config()
 const app = express()
 app.use(express.json())
 
-// Если фронт и бэк на разных доменах — укажите origin явно
+// 🔒 Лучше разрешить только ваш фронт-домен
+// На первое время можно origin: true
 app.use(
 	cors({
-		origin: true,
-		credentials: false,
+		origin: [
+			'http://localhost:5173',
+			'https://resent-front.onrender.com', // поменяйте на ваш домен фронта
+		],
 	}),
 )
 
-// Анти-спам: лимитируем запросы
+// анти-спам
 app.use(
 	'/api/email',
 	rateLimit({
-		windowMs: 60 * 1000, // 1 минута
-		limit: 5, // 5 запросов/мин на IP
+		windowMs: 60 * 1000,
+		limit: 10,
 		standardHeaders: true,
 		legacyHeaders: false,
 	}),
@@ -56,11 +59,13 @@ app.post('/api/email', async (req, res) => {
 			text,
 		})
 
-		// Resend возвращает объект с id или error
+		console.log('RESEND_SEND_RESULT:', JSON.stringify(result))
+
 		if (result?.error) {
-			return res
-				.status(502)
-				.json({ error: 'email_provider_error', details: result.error })
+			return res.status(502).json({
+				error: 'email_provider_error',
+				details: result.error,
+			})
 		}
 
 		return res.json({ ok: true, id: result.data?.id })
@@ -72,6 +77,5 @@ app.post('/api/email', async (req, res) => {
 
 app.get('/health', (req, res) => res.json({ ok: true }))
 
-app.listen(process.env.PORT || 3001, () => {
-	console.log(`Server started on http://localhost:${process.env.PORT || 3001}`)
-})
+const PORT = process.env.PORT || 3001
+app.listen(PORT, () => console.log(`Server started on port ${PORT}`))
